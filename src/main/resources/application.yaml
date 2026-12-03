@@ -16,10 +16,11 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
-  jackson: # ← flyway 덩어리가 여기서 끝나 버림
+    locations: classpath:db/migration
+  jackson:
     deserialization:
+      # 정수 칸에 1.5 같은 소수가 오면 1로 잘라 받지 않고 400(REQUEST_INVALID_FORMAT)으로 거절
       accept-float-as-int: false
-    locations: classpath:db/migration   # ← 이제 spring.jackson.locations가 됨
 
 server:
   port: 8080
