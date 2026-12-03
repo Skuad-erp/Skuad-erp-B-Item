@@ -14,7 +14,10 @@ import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SourceType;
+import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Entity
@@ -56,9 +59,29 @@ public class Item {
     @Version
     private long version;
 
-    @Column(nullable = false, insertable = false, updatable = false)
+    /** 등록 시각. INSERT 때 DB 현재 시각으로 채우고, 저장 직후 엔티티에도 그 값이 들어온다. */
+    @CreationTimestamp(source = SourceType.DB)
+    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    @Column(nullable = false, insertable = false)
+    /** 수정 시각. INSERT·UPDATE 때마다 DB 현재 시각으로 바뀐다. */
+    @UpdateTimestamp(source = SourceType.DB)
+    @Column(nullable = false)
     private Instant updatedAt;
+
+    // 생성 메서드
+    /** 신규 부품 (FR-IT-01). 항상 활성으로 만든다. 값 검증은 요청 DTO에서 끝난 상태로 받는다. */
+    public static Item create(String sku, String name, String category, ItemUnit unit,
+                              int unitPrice, int safetyStock, String description) {
+        Item item = new Item();
+        item.sku = sku;
+        item.name = name;
+        item.category = category;
+        item.unit = unit;
+        item.unitPrice = unitPrice;
+        item.safetyStock = safetyStock;
+        item.description = description;
+        item.active = true;
+        return item;
+    }
 }
