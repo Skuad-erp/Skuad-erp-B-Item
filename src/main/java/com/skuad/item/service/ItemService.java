@@ -1,7 +1,6 @@
 package com.skuad.item.service;
 
 import java.util.Locale;
-import java.util.List;
 
 import com.skuad.item.domain.Item;
 import com.skuad.item.domain.ItemErrorCode;
@@ -11,12 +10,15 @@ import com.skuad.item.global.error.BusinessException;
 import com.skuad.item.repository.ItemRepository;
 import com.skuad.item.dto.ItemSearchRequest;
 import com.skuad.item.repository.ItemSpecifications;
+import com.skuad.item.dto.ItemListItemResponse;
+import com.skuad.item.global.response.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Page;
 
 /** 부품 등록·상세 (IT-API-01·03, FR-IT-01·02·04). */
 @Service
@@ -64,12 +66,14 @@ public class ItemService {
                 && SKU_UNIQUE_CONSTRAINT.equals(violation.getConstraintName());
     }
 
-    /** IT-API-02 부품 목록 (2단계: 조건 검색. 정렬·페이지는 3단계) */
-    public List<Item> search(ItemSearchRequest request) {
+    /** IT-API-02 부품 목록: 조건 검색 + 정렬 + 페이지 */
+    public PageResponse<ItemListItemResponse> search(ItemSearchRequest request) {
         Specification<Item> spec = Specification.allOf(
                 ItemSpecifications.keywordContains(request.keyword()),
                 ItemSpecifications.categoryEquals(request.category()),
                 ItemSpecifications.statusIs(request.status()));
-        return itemRepository.findAll(spec);
+        Page<ItemListItemResponse> page = itemRepository.findAll(spec, request.toPageable())
+                .map(ItemListItemResponse::from);
+        return PageResponse.from(page);
     }
 }
