@@ -52,9 +52,15 @@ public class GlobalExceptionHandler {
         return respond(e.getErrorCode(), e.getDetails());
     }
 
-    /** @RequestBody @Valid 실패 */
+    /**
+     * @RequestBody·@ModelAttribute @Valid 실패.
+     * 쿼리 파라미터를 객체로 받을 때 타입 변환 실패(page=abc)도 이 예외로 온다 → 다른 타입 불일치와 같이 형식 오류로 처리
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleBodyValidation(MethodArgumentNotValidException e) {
+        if (e.getBindingResult().getFieldErrors().stream().anyMatch(FieldError::isBindingFailure)) {
+            return respond(CommonErrorCode.REQUEST_INVALID_FORMAT, null);
+        }
         Map<String, String> details = new LinkedHashMap<>();
         addFieldErrors(details, e.getBindingResult().getFieldErrors());
         e.getBindingResult().getGlobalErrors()

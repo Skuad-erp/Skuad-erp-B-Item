@@ -8,11 +8,17 @@ import com.skuad.item.dto.ItemCreateRequest;
 import com.skuad.item.dto.ItemDetailResponse;
 import com.skuad.item.global.error.BusinessException;
 import com.skuad.item.repository.ItemRepository;
+import com.skuad.item.dto.ItemSearchRequest;
+import com.skuad.item.repository.ItemSpecifications;
+import com.skuad.item.dto.ItemListItemResponse;
+import com.skuad.item.global.response.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Page;
 
 /** 부품 등록·상세 (IT-API-01·03, FR-IT-01·02·04). */
 @Service
@@ -58,5 +64,16 @@ public class ItemService {
     private static boolean isSkuDuplicate(DataIntegrityViolationException e) {
         return e.getCause() instanceof ConstraintViolationException violation
                 && SKU_UNIQUE_CONSTRAINT.equals(violation.getConstraintName());
+    }
+
+    /** IT-API-02 부품 목록: 조건 검색 + 정렬 + 페이지 */
+    public PageResponse<ItemListItemResponse> search(ItemSearchRequest request) {
+        Specification<Item> spec = Specification.allOf(
+                ItemSpecifications.keywordContains(request.keyword()),
+                ItemSpecifications.categoryEquals(request.category()),
+                ItemSpecifications.statusIs(request.status()));
+        Page<ItemListItemResponse> page = itemRepository.findAll(spec, request.toPageable())
+                .map(ItemListItemResponse::from);
+        return PageResponse.from(page);
     }
 }
