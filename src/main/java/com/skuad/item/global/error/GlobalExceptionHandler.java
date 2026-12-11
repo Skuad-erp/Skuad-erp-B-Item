@@ -35,7 +35,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * 모든 실패를 공통 응답 규격으로 바꾼다. 처리 기준은 User/Auth 서비스와 같다(12/2 결정).
  * - 입력값 검증 실패: 400 VALIDATION_ERROR, details = {필드명: 대표 메시지 1개}
  * - 요청 형식 오류(깨진 JSON, 타입 불일치, 필수 파라미터·헤더 누락): 400 REQUEST_INVALID_FORMAT, details = null
- * Security 필터에서 난 401·403은 여기로 오지 않는다(인증 이슈에서 Security 처리기로 만든다).
+ * Security 필터에서 난 401·403은 여기로 오지 않는다(global/security/SecurityExceptionHandler가 처리).
  */
 @Slf4j
 @RestControllerAdvice
