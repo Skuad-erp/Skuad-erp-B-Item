@@ -1,11 +1,14 @@
 package com.skuad.item.controller;
 
 import static org.hamcrest.Matchers.contains;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Duration;
 
 import com.skuad.item.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
@@ -90,6 +93,19 @@ class ItemManageControllerTest {
         update("NO-SUCH-SKU", "{\"name\": \"없음\", \"version\": 0}")
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("ITEM_NOT_FOUND"));
+    }
+
+    @Test
+    void 줄바꿈이_섞인_아주_긴_이름도_바로_400() throws Exception {
+        // 예전 정규식(".*\\S.*")은 이런 입력에서 길이의 제곱으로 느려졌다(64,000자 약 7초). 지금은 바로 끝난다
+        String longName = "a".repeat(64_000) + "\\nB";
+        assertTimeout(Duration.ofSeconds(2), () ->
+                update(SKU, "{\"name\": \"" + longName + "\", \"version\": 0}")
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.error.details.name").exists()));   // 100자 초과
+        update(SKU, "{\"name\": \" \\n\\t \", \"version\": 0}")   // 공백·줄바꿈만이면 빈 값
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details.name").exists());
     }
 
     @Test

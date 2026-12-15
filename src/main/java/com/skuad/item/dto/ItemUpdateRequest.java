@@ -19,11 +19,11 @@ public record ItemUpdateRequest(
 
         String unit,
 
-        @Pattern(regexp = ".*\\S.*", message = "빈 값으로 바꿀 수 없습니다.")
+        @Pattern(regexp = NOT_BLANK, message = "빈 값으로 바꿀 수 없습니다.")
         @Size(max = 100, message = "100자 이하로 입력해 주세요.")
         String name,
 
-        @Pattern(regexp = ".*\\S.*", message = "빈 값으로 바꿀 수 없습니다.")
+        @Pattern(regexp = NOT_BLANK, message = "빈 값으로 바꿀 수 없습니다.")
         @Size(max = 50, message = "50자 이하로 입력해 주세요.")
         String category,
 
@@ -39,6 +39,13 @@ public record ItemUpdateRequest(
         @NotNull(message = "필수 값입니다.")
         Long version
 ) {
+    /**
+     * 공백 아닌 글자가 하나라도 있어야 함(null은 @Pattern이 건너뛰어 "안 보냄"으로 남는다).
+     * ".*\\S.*"는 줄바꿈이 섞인 긴 입력에서 되돌아가기가 늘어 처리 시간이 길이의 제곱으로 커져서(64,000자 약 7초),
+     * 앞에서부터 첫 글자만 찾는 형태로 쓴다(PR #18 리뷰). 줄바꿈이 있어도 공백 아닌 글자가 있으면 통과(등록의 @NotBlank와 같음)
+     */
+    private static final String NOT_BLANK = "(?s)(?=.*?\\S).*";
+
     /** 등록 요청과 같은 정리: 앞뒤 공백 제거, SKU 대문자 */
     public ItemUpdateRequest {
         sku = (sku == null) ? null : sku.strip().toUpperCase(Locale.ROOT);
