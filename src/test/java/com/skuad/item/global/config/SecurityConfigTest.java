@@ -3,6 +3,7 @@ package com.skuad.item.global.config;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -163,6 +164,28 @@ class SecurityConfigTest {
             create(userToken(role, "WH-BR-001", "ACTIVE", c -> { }))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.error.code").value("AUTH_ACCESS_DENIED"));
+        }
+    }
+
+    @Test
+    void 수정_활성_전환_활성_부품_수는_본사만_하고_분류_목록은_전원() throws Exception {
+        // 빈 본문: 권한을 통과하면 400(입력 검증), 막히면 403. DB는 바뀌지 않는다
+        for (String[] user : ALL_USERS) {
+            String bearer = bearer(userToken(user[0], user[1], "ACTIVE", c -> { }), KEY);
+            boolean headquarters = "HQ".equals(user[1]);
+            for (String path : List.of("/api/items/ENG-OIL-5W30-1L", "/api/items/ENG-OIL-5W30-1L/activation")) {
+                ResultActions result = mockMvc.perform(patch(path).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"));
+                if (headquarters) {
+                    result.andExpect(status().isBadRequest());
+                } else {
+                    result.andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("AUTH_ACCESS_DENIED"));
+                }
+            }
+            mockMvc.perform(get("/api/items/active-count").header(HttpHeaders.AUTHORIZATION, bearer))
+                    .andExpect(headquarters ? status().isOk() : status().isForbidden());
+            mockMvc.perform(get("/api/items/categories").header(HttpHeaders.AUTHORIZATION, bearer))
+                    .andExpect(status().isOk());
         }
     }
 
