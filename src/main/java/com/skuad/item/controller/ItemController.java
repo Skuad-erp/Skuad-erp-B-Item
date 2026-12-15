@@ -2,11 +2,15 @@ package com.skuad.item.controller;
 
 import java.net.URI;
 
+import com.skuad.item.dto.ItemActivationRequest;
+import com.skuad.item.dto.ItemCountResponse;
 import com.skuad.item.dto.ItemCreateRequest;
 import com.skuad.item.dto.ItemDetailResponse;
 import com.skuad.item.dto.ItemListItemResponse;
 import com.skuad.item.dto.ItemSearchRequest;
+import com.skuad.item.dto.ItemUpdateRequest;
 import com.skuad.item.global.response.ApiResponse;
+import com.skuad.item.global.response.ListResponse;
 import com.skuad.item.global.response.PageResponse;
 import com.skuad.item.service.ItemService;
 import jakarta.validation.Valid;
@@ -47,5 +51,30 @@ public class ItemController {
     @GetMapping
     public ApiResponse<PageResponse<ItemListItemResponse>> search(@Valid @ModelAttribute ItemSearchRequest request) {
         return ApiResponse.ok(itemService.search(request));
+    }
+
+    /** IT-API-06 분류 목록. 고정 경로라 /{sku}보다 먼저 맞춰진다 */
+    @GetMapping("/categories")
+    public ApiResponse<ListResponse<String>> getCategories() {
+        return ApiResponse.ok(itemService.getCategories());
+    }
+
+    /** IT-API-07 활성 부품 수(본사만, SecurityConfig) */
+    @GetMapping("/active-count")
+    public ApiResponse<ItemCountResponse> countActive() {
+        return ApiResponse.ok(itemService.countActive());
+    }
+
+    /** IT-API-04 부품 수정: 보낸 칸만, version 필수 */
+    @PatchMapping("/{sku}")
+    public ApiResponse<ItemDetailResponse> update(@PathVariable String sku, @Valid @RequestBody ItemUpdateRequest request) {
+        return ApiResponse.ok(itemService.update(sku, request));
+    }
+
+    /** IT-API-05 부품 활성 전환. 응답은 전환 뒤 상세(이미 그 상태여도 200) */
+    @PatchMapping("/{sku}/activation")
+    public ApiResponse<ItemDetailResponse> changeActivation(@PathVariable String sku,
+                                                            @Valid @RequestBody ItemActivationRequest request) {
+        return ApiResponse.ok(itemService.changeActivation(sku, request.active()));
     }
 }

@@ -84,4 +84,31 @@ public class Item {
         item.active = true;
         return item;
     }
+
+    // 수정 메서드 (IT-API-04·05). SKU·단위는 바꾸는 메서드를 두지 않는다(D-06, 컬럼도 updatable = false)
+    public void rename(String name) {
+        this.name = name;
+    }
+
+    public void changeCategory(String category) {
+        this.category = category;
+    }
+
+    /** 단가는 덮어쓰고 이력은 남기지 않는다. 이미 만든 PO·SO는 주문 때 저장한 단가를 쓴다(FR-IT-05) */
+    public void changeUnitPrice(int unitPrice) {
+        this.unitPrice = unitPrice;
+    }
+
+    public void changeSafetyStock(int safetyStock) {
+        this.safetyStock = safetyStock;
+    }
+
+    public void changeDescription(String description) {
+        this.description = description;
+    }
+
+    /** 비활성화·재활성화(FR-IT-06). 재고가 남았거나 진행 중인 PO·SO에 있어도 허용한다(D-08) */
+    public void changeActive(boolean active) {
+        this.active = active;
+    }
 }
