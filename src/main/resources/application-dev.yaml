@@ -6,3 +6,7 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/item_db}
     username: ${DB_USERNAME:item}
     password: ${DB_PASSWORD:item}
+
+item:
+  inventory:
+    sync-enabled: ${INVENTORY_SYNC_ENABLED:false}   # 로컬은 Inventory 없이도 개발하므로 기본은 보내지 않는다(보류 행만 남음)
