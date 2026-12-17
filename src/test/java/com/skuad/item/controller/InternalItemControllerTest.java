@@ -1,6 +1,7 @@
 package com.skuad.item.controller;
 
 import static org.hamcrest.Matchers.endsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,7 +19,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** IT-API-08 부품 일괄 조회: 내부 API 계약(06 문서 2절) 기준 */
+/** IT-API-08 부품 일괄 조회 · IT-API-09 사본 동기화용 전체 목록: 내부 API 계약(06·07 문서) 기준. 시드 42종(비활성 2종) */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
@@ -82,6 +83,48 @@ class InternalItemControllerTest {
         lookup("{}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.details.skus").value("필수 값입니다."));
+    }
+
+    // ===== IT-API-09 =====
+
+    @Test
+    void 전체_목록은_기본_500건씩_SKU_오름차순으로_비활성_부품까지_돌려준다() throws Exception {
+        mockMvc.perform(get("/internal/items"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.totalCount").value(42))
+                .andExpect(jsonPath("$.data.totalPages").value(1))
+                .andExpect(jsonPath("$.data.items.length()").value(42))
+                .andExpect(jsonPath("$.data.items[0].sku").value("AIR-FLT-002"))
+                .andExpect(jsonPath("$.data.items[?(@.sku == 'WPR-BLD-22')].active").value(false))
+                .andExpect(jsonPath("$.data.items[0].unitPrice").exists())
+                .andExpect(jsonPath("$.data.items[0].updatedAt").value(endsWith("+09:00")));
+    }
+
+    @Test
+    void 범위_밖_페이지는_items만_비고_건수는_그대로() throws Exception {
+        mockMvc.perform(get("/internal/items").param("page", "2").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(0))
+                .andExpect(jsonPath("$.data.totalCount").value(42))
+                .andExpect(jsonPath("$.data.totalPages").value(1));
+    }
+
+    @Test
+    void page는_1부터_size는_100에서_500까지() throws Exception {
+        mockMvc.perform(get("/internal/items").param("page", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.error.details.page").exists());
+        mockMvc.perform(get("/internal/items").param("size", "99"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details.size").exists());
+        mockMvc.perform(get("/internal/items").param("size", "501"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.details.size").exists());
+        mockMvc.perform(get("/internal/items").param("page", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("REQUEST_INVALID_FORMAT"));
     }
 
     private ResultActions lookup(String body) throws Exception {
