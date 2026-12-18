@@ -116,6 +116,12 @@ class ItemSnapshotSyncTest {
         jdbcTemplate.update("UPDATE item_sync_pending SET attempt_count = 5 WHERE sku = ?", sku);
         itemSnapshotSync.send(sku);
         assertThat((Double) pending(sku).get("wait_seconds")).isBetween(590.0, 610.0);   // 2^5 = 32분 → 10분
+
+        // 장애가 아주 오래 이어져도(1024회 이상) 간격 계산이 넘치지 않고 10분을 유지한다
+        jdbcTemplate.update("UPDATE item_sync_pending SET attempt_count = 2000 WHERE sku = ?", sku);
+        itemSnapshotSync.send(sku);
+        assertThat(attemptCount(sku)).isEqualTo(2001);
+        assertThat((Double) pending(sku).get("wait_seconds")).isBetween(590.0, 610.0);
     }
 
     @Test
