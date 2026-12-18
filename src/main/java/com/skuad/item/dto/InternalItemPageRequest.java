@@ -21,7 +21,11 @@ public record InternalItemPageRequest(
         size = (size == null) ? 500 : size;
     }
 
-    /** SKU 오름차순(SKU는 유일하므로 페이지 사이에 빠지거나 겹치는 부품이 없다). Pageable은 0부터 */
+    /**
+     * SKU 오름차순, Pageable은 0부터. 도는 동안 부품이 새로 등록되지 않으면 페이지 사이에 빠지거나 겹치는 부품이 없다.
+     * 도중에 등록되면 뒤 페이지가 밀려 같은 부품이 두 번 오거나 새 부품을 놓칠 수 있다: 두 번은 Inventory가 "더 최신일 때만" 반영해 결과가 같고,
+     * 놓친 새 부품은 등록 커밋 뒤 IV-API-06으로 따로 가고, 그것도 실패하면 Inventory 재고 변경 때 IT-API-08로 보충된다(PR #20 리뷰)
+     */
     public Pageable toPageable() {
         return PageRequest.of(page - 1, size, Sort.by(Sort.Direction.ASC, "sku"));
     }
