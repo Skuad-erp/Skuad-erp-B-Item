@@ -155,6 +155,24 @@ class ItemSnapshotSyncTest {
     }
 
     @Test
+    void 보내는_사이에_또_바뀐_뒤_옛_보내기가_실패하면_새_바뀜의_재시도_정보는_그대로() {
+        String sku = "BRK-PAD-FR-001";
+        pendingRepository.markPending(sku);
+        // 옛 값을 보내는 동안 새 바뀜이 기록되고, 옛 보내기는 실패
+        willAnswer(invocation -> {
+            pendingRepository.markPending(sku);
+            throw new InventoryUnavailableException("old send failed", null);
+        }).given(inventoryClient).putSnapshot(any());
+
+        itemSnapshotSync.send(sku);
+
+        Map<String, Object> row = pending(sku);
+        assertThat(row.get("attempt_count")).isEqualTo(0);   // 새 바뀜은 아직 한 번도 보내 보지 않음
+        assertThat(row.get("last_error")).isNull();
+        assertThat((Double) row.get("wait_seconds")).isBetween(50.0, 70.0);   // 새 바뀜의 첫 재시도(1분 뒤) 그대로
+    }
+
+    @Test
     void 저장이_실패하거나_바뀐_게_없으면_보류_행도_보내기도_없다() throws Exception {
         create("SYNC-T-004").andExpect(status().isCreated());
         awaitTrue(() -> pendingCount("SYNC-T-004") == 0);
