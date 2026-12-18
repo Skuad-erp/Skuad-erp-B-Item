@@ -31,6 +31,9 @@ class ItemServiceTest {
     @Mock
     ItemRepository itemRepository;
 
+    @Mock
+    ItemSnapshotSync itemSnapshotSync;
+
     @InjectMocks
     ItemService itemService;
 
@@ -44,6 +47,7 @@ class ItemServiceTest {
                 .isEqualTo(ItemErrorCode.ITEM_SKU_DUPLICATED);
 
         verify(itemRepository, never()).saveAndFlush(any());
+        verify(itemSnapshotSync, never()).markChanged(any());
     }
 
     @Test
@@ -55,6 +59,7 @@ class ItemServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ItemErrorCode.ITEM_SKU_DUPLICATED);
+        verify(itemSnapshotSync, never()).markChanged(any());   // 저장 실패면 사본 보내기 기록도 없음
     }
 
     @Test

@@ -28,7 +28,10 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 부품 화면용 API (IT-API-01~07, FR-IT-01~08). 내부 일괄 조회는 ItemLookupService */
+/**
+ * 부품 화면용 API (IT-API-01~07, FR-IT-01~08). 내부 조회는 ItemLookupService.
+ * 등록·수정·활성 전환은 같은 트랜잭션에서 사본 보내기 보류 행을 남기고, 커밋 뒤 Inventory로 보낸다(ItemSnapshotSync, FR-IT-11)
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -44,6 +47,7 @@ public class ItemService {
     private static final Set<String> RESERVED_SKUS = Set.of("CATEGORIES", "ACTIVE-COUNT");
 
     private final ItemRepository itemRepository;
+    private final ItemSnapshotSync itemSnapshotSync;
 
     /**
      * 부품 등록. SKU 중복은 두 겹으로 막는다.
@@ -61,6 +65,7 @@ public class ItemService {
         }
         try {
             Item saved = itemRepository.saveAndFlush(request.toEntity());
+            itemSnapshotSync.markChanged(saved.getSku());
             return ItemDetailResponse.from(saved);
         } catch (DataIntegrityViolationException e) {
             if (isSkuDuplicate(e)) {
@@ -157,13 +162,16 @@ public class ItemService {
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));
     }
 
-    /** 저장 직전 경합(@Version)은 최신 version을 모르므로 details 없이 409 */
+    /** 저장 직전 경합(@Version)은 최신 version을 모르므로 details 없이 409. 저장되면 사본 보내기 보류 행을 남긴다 */
     private ItemDetailResponse save(Item item) {
+        Item saved;
         try {
-            return ItemDetailResponse.from(itemRepository.saveAndFlush(item));
+            saved = itemRepository.saveAndFlush(item);
         } catch (ObjectOptimisticLockingFailureException e) {
             throw new BusinessException(ItemErrorCode.ITEM_VERSION_CONFLICT);
         }
+        itemSnapshotSync.markChanged(saved.getSku());
+        return ItemDetailResponse.from(saved);
     }
 
     private static BusinessException versionConflict(Item item) {

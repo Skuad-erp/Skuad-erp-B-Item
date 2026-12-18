@@ -103,6 +103,18 @@ class SecurityConfigTest {
     }
 
     @Test
+    void 전체_목록은_inventory만_부를_수_있다() throws Exception {
+        mockMvc.perform(get("/internal/items").header(HttpHeaders.AUTHORIZATION, bearer(serviceToken("inventory", c -> { }), KEY)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(42));
+        for (String caller : List.of("procurement", "sales", "user-auth", "gateway", "item")) {
+            mockMvc.perform(get("/internal/items").header(HttpHeaders.AUTHORIZATION, bearer(serviceToken(caller, c -> { }), KEY)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("AUTH_ACCESS_DENIED"));
+        }
+    }
+
+    @Test
     void 허용되지_않은_호출자는_403_AUTH_ACCESS_DENIED() throws Exception {
         for (String caller : List.of("user-auth", "gateway", "item")) {
             mockMvc.perform(lookup().header(HttpHeaders.AUTHORIZATION, bearer(serviceToken(caller, c -> { }), KEY)))
