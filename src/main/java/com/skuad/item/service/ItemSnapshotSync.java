@@ -88,18 +88,27 @@ public class ItemSnapshotSync {
 
     /**
      * 한 SKU의 지금 값을 보낸다. 보내기 전에 바뀜 기록 시각을 읽어 두고, 성공하면 그 시각 그대로일 때만 보류 행을 지운다
-     * (보내는 사이에 다시 바뀌었으면 남겨서 새 값을 다시 보낸다)
+     * (보내는 사이에 다시 바뀌었으면 남겨서 새 값을 다시 보낸다).
+     * 예외를 밖으로 던지지 않는다: 한 SKU의 실패(실패 기록 자체의 오류 포함)가 재시도 묶음의 나머지 SKU를 멈추지 않게(PR #20 리뷰)
      */
     public void send(String sku) {
-        Optional<OffsetDateTime> markedAt = pendingRepository.findMarkedAt(sku);
         try {
+            Optional<OffsetDateTime> markedAt = pendingRepository.findMarkedAt(sku);
             Item item = itemRepository.findBySku(sku)
                     .orElseThrow(() -> new IllegalStateException("부품이 없습니다: " + sku));
             inventoryClient.putSnapshot(item);
             markedAt.ifPresent(at -> pendingRepository.deleteIfUnchanged(sku, at));
         } catch (RuntimeException e) {
             log.warn("부품 사본 보내기 실패(보류 행에 남겨 재시도) sku={}: {}", sku, e.getMessage());
-            pendingRepository.recordFailure(sku, e.getMessage());
+            recordFailure(sku, e);
+        }
+    }
+
+    private void recordFailure(String sku, RuntimeException cause) {
+        try {
+            pendingRepository.recordFailure(sku, cause.getMessage());
+        } catch (RuntimeException e) {
+            log.error("부품 사본 보내기 실패 기록도 실패(다음 재시도 때 다시 시도) sku={}", sku, e);
         }
     }
 

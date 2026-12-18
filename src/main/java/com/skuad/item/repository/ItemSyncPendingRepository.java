@@ -20,6 +20,8 @@ public class ItemSyncPendingRepository {
 
     /** 보내기 재시도 간격 상한(분). 1·2·4·8·10·10…분 */
     static final int MAX_BACKOFF_MINUTES = 10;
+    /** 거듭제곱 지수 상한: 2^4 = 16분이면 이미 상한(10분)을 넘으므로 그 이상은 계산하지 않는다(실패가 오래 이어져도 넘침 없음) */
+    static final int MAX_BACKOFF_EXPONENT = 4;
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
@@ -53,16 +55,20 @@ public class ItemSyncPendingRepository {
                 new MapSqlParameterSource("sku", sku).addValue("markedAt", markedAt)) > 0;
     }
 
-    /** 보내기 실패: 시도 횟수 +1, 다음 시도는 2^(이전 횟수)분 뒤(최대 10분). 오류 메시지는 500자까지 */
+    /**
+     * 보내기 실패: 시도 횟수 +1, 다음 시도는 2^(이전 횟수)분 뒤(최대 10분). 오류 메시지는 500자까지.
+     * 지수를 먼저 4로 자른다: power(2, 1024)는 float8 범위를 넘어 오류가 나고, 바깥 LEAST로는 막지 못한다(PR #20 리뷰)
+     */
     public void recordFailure(String sku, String error) {
         String message = (error == null) ? null : (error.length() > 500 ? error.substring(0, 500) : error);
         jdbcTemplate.update("""
                 UPDATE item_sync_pending SET
                     attempt_count = attempt_count + 1,
-                    next_attempt_at = now() + LEAST(power(2, attempt_count), :maxBackoff) * interval '1 minute',
+                    next_attempt_at = now() + LEAST(power(2, LEAST(attempt_count, :maxExponent)), :maxBackoff) * interval '1 minute',
                     last_error = :error
                 WHERE sku = :sku""",
-                new MapSqlParameterSource("sku", sku).addValue("error", message).addValue("maxBackoff", MAX_BACKOFF_MINUTES));
+                new MapSqlParameterSource("sku", sku).addValue("error", message).addValue("maxBackoff", MAX_BACKOFF_MINUTES)
+                        .addValue("maxExponent", MAX_BACKOFF_EXPONENT));
     }
 
     /** 다음 시도 시각이 지난 SKU (오래 기다린 순) */
