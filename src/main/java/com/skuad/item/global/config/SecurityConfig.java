@@ -110,7 +110,7 @@ public class SecurityConfig {
                         .requestMatchers(healthCheck()).permitAll()
                         // 본사: IT-API-01 등록 · 04 수정 · 05 활성 전환 · 07 활성 부품 수
                         .requestMatchers(HttpMethod.POST, "/api/items").access(activeRoles(UserRole.HQ))
-                        .requestMatchers(HttpMethod.PATCH, "/api/items/**").access(activeRoles(UserRole.HQ))
+                        .requestMatchers(HttpMethod.PATCH, "/api/items/*", "/api/items/*/activation").access(activeRoles(UserRole.HQ))
                         .requestMatchers(HttpMethod.GET, "/api/items/active-count").access(activeRoles(UserRole.HQ))
                         // 전원: IT-API-02 목록 · 03 상세 · 06 분류 (active-count보다 아래에 둬야 함)
                         .requestMatchers(HttpMethod.GET, "/api/items", "/api/items/**").access(activeUser())

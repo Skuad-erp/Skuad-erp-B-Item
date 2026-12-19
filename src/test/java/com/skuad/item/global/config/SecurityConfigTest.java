@@ -244,6 +244,23 @@ class SecurityConfigTest {
     }
 
     @Test
+    void 지점_사용자도_없는_수정_경로는_404_405이고_있는_수정_API는_403() throws Exception {
+        String branch = bearer(userToken("BRANCH_STAFF", "WH-BR-001", "ACTIVE", c -> { }), KEY);
+        mockMvc.perform(patch("/api/items").header(HttpHeaders.AUTHORIZATION, branch))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.error.code").value("REQUEST_METHOD_NOT_ALLOWED"));
+        mockMvc.perform(patch("/api/items/ENG-OIL-5W30-1L/not-defined").header(HttpHeaders.AUTHORIZATION, branch))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("ENDPOINT_NOT_FOUND"));
+        mockMvc.perform(patch("/api/items/ENG-OIL-5W30-1L").header(HttpHeaders.AUTHORIZATION, branch))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("AUTH_ACCESS_DENIED"));
+        mockMvc.perform(patch("/api/items/ENG-OIL-5W30-1L/activation").header(HttpHeaders.AUTHORIZATION, branch))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("AUTH_ACCESS_DENIED"));
+    }
+
+    @Test
     void 권한_규칙을_빠뜨린_API와_api_밖의_경로는_그대로_막힌다() throws Exception {
         String active = bearer(userToken("HQ_MANAGER", "HQ", "ACTIVE", c -> { }), KEY);
         for (String path : List.of("/api/rule-missing", "/actuator/info", "/not-api")) {
