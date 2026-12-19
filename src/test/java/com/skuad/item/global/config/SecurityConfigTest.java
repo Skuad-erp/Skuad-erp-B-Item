@@ -1,5 +1,7 @@
 package com.skuad.item.global.config;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -41,6 +43,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * dev가 아닌 프로필(배포·공통 EC2 기준)의 보안 설정. 일부러 @ActiveProfiles("dev")를 붙이지 않는다.
@@ -49,7 +53,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, SecurityConfigTest.TestKeys.class})
+@Import({TestcontainersConfiguration.class, SecurityConfigTest.TestKeys.class,
+        SecurityConfigTest.RuleMissingController.class})
 class SecurityConfigTest {
 
     static final String ISSUER = "http://user-auth:8080";
@@ -57,6 +62,15 @@ class SecurityConfigTest {
     static final RSAKey OTHER_KEY = generateKey();
     static final String LOOKUP_BODY = """
             {"skus": ["ENG-OIL-5W30-1L"]}""";
+
+    /** 컨트롤러는 있는데 SecurityConfig에 규칙이 없는 API (이 테스트에서만 등록) */
+    @RestController
+    static class RuleMissingController {
+        @GetMapping("/api/rule-missing")
+        String ruleMissing() {
+            return "열리면 안 됨";
+        }
+    }
 
     @TestConfiguration
     static class TestKeys {
@@ -210,6 +224,33 @@ class SecurityConfigTest {
         create(pending)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("AUTH_PASSWORD_CHANGE_REQUIRED"));
+    }
+
+    @Test
+    void 지원하지_않는_메서드는_405와_Allow_없는_경로는_404() throws Exception {
+        String active = bearer(userToken("HQ_MANAGER", "HQ", "ACTIVE", c -> { }), KEY);
+        mockMvc.perform(delete("/api/items").header(HttpHeaders.AUTHORIZATION, active))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string(HttpHeaders.ALLOW, allOf(containsString("GET"), containsString("POST"))))
+                .andExpect(jsonPath("$.error.code").value("REQUEST_METHOD_NOT_ALLOWED"));
+        mockMvc.perform(get("/api/not-defined").header(HttpHeaders.AUTHORIZATION, active))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("ENDPOINT_NOT_FOUND"));
+        // 토큰이 없으면 401, 비밀번호 변경 전이면 403이 먼저다
+        mockMvc.perform(delete("/api/items")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/items").header(HttpHeaders.AUTHORIZATION, bearer(userToken("HQ_MANAGER", "HQ", "PENDING", c -> { }), KEY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("AUTH_PASSWORD_CHANGE_REQUIRED"));
+    }
+
+    @Test
+    void 권한_규칙을_빠뜨린_API와_api_밖의_경로는_그대로_막힌다() throws Exception {
+        String active = bearer(userToken("HQ_MANAGER", "HQ", "ACTIVE", c -> { }), KEY);
+        for (String path : List.of("/api/rule-missing", "/actuator/info", "/not-api")) {
+            mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, active))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("AUTH_ACCESS_DENIED"));
+        }
     }
 
     @Test
