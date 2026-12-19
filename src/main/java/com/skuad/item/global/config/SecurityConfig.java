@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.util.Map;
 
 import com.skuad.item.global.security.JwtSigningKeys;
+import com.skuad.item.global.security.NoControllerMatcher;
 import com.skuad.item.global.security.SecurityExceptionHandler;
 import com.skuad.item.global.security.ServiceJwtValidator;
 import com.skuad.item.global.security.UserJwtValidator;
@@ -95,7 +96,8 @@ public class SecurityConfig {
     @Profile("!dev")
     public SecurityFilterChain userSecurityFilterChain(HttpSecurity http, JwtSigningKeys keys,
                                                        @Value("${item.auth.issuer-uri}") String issuer,
-                                                       SecurityExceptionHandler handler) throws Exception {
+                                                       SecurityExceptionHandler handler,
+                                                       NoControllerMatcher noController) throws Exception {
         JwtDecoder decoder = withValidation(keys.newDecoder(), issuer, new UserJwtValidator());
         return commonSettings(http)
                 .oauth2ResourceServer(oauth2 -> oauth2
@@ -108,10 +110,12 @@ public class SecurityConfig {
                         .requestMatchers(healthCheck()).permitAll()
                         // 본사: IT-API-01 등록 · 04 수정 · 05 활성 전환 · 07 활성 부품 수
                         .requestMatchers(HttpMethod.POST, "/api/items").access(activeRoles(UserRole.HQ))
-                        .requestMatchers(HttpMethod.PATCH, "/api/items/**").access(activeRoles(UserRole.HQ))
+                        .requestMatchers(HttpMethod.PATCH, "/api/items/*", "/api/items/*/activation").access(activeRoles(UserRole.HQ))
                         .requestMatchers(HttpMethod.GET, "/api/items/active-count").access(activeRoles(UserRole.HQ))
                         // 전원: IT-API-02 목록 · 03 상세 · 06 분류 (active-count보다 아래에 둬야 함)
                         .requestMatchers(HttpMethod.GET, "/api/items", "/api/items/**").access(activeUser())
+                        // 없는 경로·지원하지 않는 메서드만 통과 → 404·405. 규칙을 빠뜨린 API는 아래 denyAll에서 막힌다
+                        .requestMatchers(noController).access(activeUser())
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(handler)
